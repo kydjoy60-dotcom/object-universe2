@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <title>3D Object Universe (v34)</title>
+
+    <link rel="stylesheet" href="https://use.typekit.net/foi6mwm.css" />
+
+    <style>
+      /* 폰트 설정 */
+      @font-face {
+        font-family: 'TaeGothic';
+        src: url('TaeGothic.otf') format('opentype');
+      }
+      @font-face {
+        font-family: 'SinjungGothic';
+        src: url('SinjungGothic.otf') format('opentype');
+      }
+
+      :root {
+        --en-font: 'aglet-slab-variable', sans-serif;
+        --kr-title-font: 'SinjungGothic', sans-serif;
+        --kr-body-font: 'TaeGothic', sans-serif;
+        --bg-color: #916657;
+        --pink-color: #ff99cc;
+        --panel-bg: #ffffff;
+        --line-color: #000000;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+        background-color: var(--bg-color);
+        font-family: var(--kr-body-font);
+        user-select: none;
+      }
+
+      /* [UI] 상단 모드 버튼 */
+      #ui-layer {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        z-index: 100;
+      }
+
+      .btn-group {
+        position: absolute;
+        top: 30px;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 20px;
+        pointer-events: auto;
+      }
+
+      .mode-btn {
+        background: rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        color: white;
+        padding: 12px 25px;
+        border-radius: 30px;
+        font-family: var(--en-font);
+        font-weight: 700;
+        font-size: 16px;
+        cursor: pointer;
+        backdrop-filter: blur(5px);
+        transition: 0.3s;
+      }
+      .mode-btn:hover,
+      .mode-btn.active {
+        background: var(--pink-color);
+        color: black;
+        border-color: var(--pink-color);
+      }
+
+      /* [하단 통합 컨트롤러] - 타임랩스 제거됨 */
+      #bottom-dock {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        background: rgba(0, 0, 0, 0.4);
+        backdrop-filter: blur(15px);
+        border-top: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 30px 40px;
+        box-sizing: border-box;
+        z-index: 100;
+        display: flex;
+        justify-content: center; /* 중앙 정렬 */
+        pointer-events: auto;
+      }
+
+      .dock-row {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 40px;
+        width: 100%;
+        max-width: 600px; /* 너비 제한 */
+      }
+
+      .control-group {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        flex: 1;
+      }
+
+      .control-label {
+        font-family: var(--en-font);
+        font-weight: 700;
+        font-size: 14px;
+        color: var(--pink-color);
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        text-align: center;
+      }
+
+      /* 슬라이더 스타일 */
+      input[type='range'] {
+        width: 100%;
+        cursor: pointer;
+        accent-color: var(--pink-color);
+        height: 6px;
+        background: rgba(255, 255, 255, 0.2);
+        border-radius: 3px;
+        -webkit-appearance: none;
+      }
+      input[type='range']::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 18px;
+        height: 18px;
+        background: var(--pink-color);
+        border-radius: 50%;
+        box-shadow: 0 0 10px rgba(255, 153, 204, 0.6);
+      }
+
+      .range-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        color: #ccc;
+        margin-top: 2px;
+      }
+
+      /* [3D 캔버스] */
+      #container {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        z-index: 1;
+      }
+
+      /* 3D 사물 */
+      .element-3d {
+        width: 250px;
+        height: 250px;
+        position: absolute;
+        transform-style: preserve-3d;
+        cursor: pointer;
+        pointer-events: auto;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        transition: opacity 0.5s;
+      }
+
+      .visual-box {
+        width: 100%;
+        height: 100%;
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+        filter: drop-shadow(0 0 3px var(--pink-color));
+      }
+
+      /* 호버 카드 */
+      .detail-card {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0);
+        width: 320px;
+        background: rgba(255, 255, 255, 0.95);
+        border: 3px solid var(--pink-color);
+        border-radius: 20px;
+        padding: 30px;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+        transition: 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+        z-index: 10;
+      }
+      .element-3d:hover .visual-box {
+        opacity: 0.2;
+      }
+      .element-3d:hover .detail-card {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1);
+        pointer-events: auto;
+      }
+
+      .card-title {
+        font-family: var(--kr-title-font);
+        font-size: 36px;
+        margin-bottom: 15px;
+        color: black;
+        font-weight: 900;
+      }
+      .card-stat {
+        font-size: 18px;
+        color: #444;
+        margin-bottom: 8px;
+        display: flex;
+        justify-content: space-between;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 2px;
+      }
+      .card-stat b {
+        color: var(--pink-color);
+        font-weight: 800;
+        font-size: 20px;
+      }
+
+      /* [축 가이드] */
+      .axis-line {
+        position: absolute;
+        background: rgba(255, 255, 255, 0.5);
+        pointer-events: none;
+        transition: opacity 1s;
+        opacity: 0;
+      }
+      .axis-label {
+        position: absolute;
+        color: var(--pink-color);
+        font-family: var(--en-font);
+        font-weight: 900;
+        font-size: 80px;
+        text-shadow: 0 0 15px var(--pink-color);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 1s;
+      }
+      .show-axis {
+        opacity: 1 !important;
+      }
+
+      /* [그리드] */
+      .grid-plane {
+        width: 10000px;
+        height: 10000px;
+        background-image: linear-gradient(
+            rgba(255, 255, 255, 0.3) 2px,
+            transparent 2px
+          ),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.3) 2px, transparent 2px);
+        background-size: 250px 250px;
+        position: absolute;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.5s;
+        border: 4px solid rgba(255, 153, 204, 0.5);
+      }
+
+      /* [사이드 패널] */
+      #side-panel {
+        position: fixed;
+        top: 0;
+        left: -600px;
+        width: 550px;
+        height: 100%;
+        background: var(--panel-bg);
+        z-index: 2000;
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.2);
+        transition: left 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+        overflow-y: auto;
+        display: flex;
+        flex-direction: column;
+        color: black;
+        pointer-events: auto;
+      }
+      #side-panel.open {
+        left: 0;
+      }
+
+      .panel-header {
+        padding: 50px 40px;
+        border-bottom: 2px solid var(--line-color);
+      }
+      .close-btn {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        font-size: 40px;
+        cursor: pointer;
+        color: black;
+        transition: transform 0.3s;
+      }
+      .close-btn:hover {
+        transform: rotate(90deg);
+      }
+
+      .panel-title-en {
+        font-family: var(--en-font);
+        font-weight: 700;
+        font-size: 18px;
+        color: #666;
+        margin-bottom: 10px;
+        letter-spacing: 1px;
+      }
+      .panel-title-kr {
+        font-family: var(--kr-title-font);
+        font-weight: 900;
+        font-size: 48px;
+        line-height: 1.1;
+        color: black;
+        margin: 0;
+      }
+
+      .data-list {
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+      .data-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        padding: 15px 0;
+        border-bottom: 1px solid #ddd;
+      }
+      .data-row:last-child {
+        border-bottom: 2px solid black;
+      }
+
+      .data-label {
+        font-family: var(--en-font);
+        font-weight: 700;
+        font-size: 16px;
+        color: black;
+        text-transform: uppercase;
+        width: 40%;
+      }
+      .data-value {
+        font-family: var(--kr-body-font);
+        font-size: 18px;
+        color: black;
+        text-align: right;
+        width: 60%;
+        word-break: keep-all;
+        font-weight: bold;
+      }
+
+      .panel-insight {
+        padding: 0 40px 80px 40px;
+        font-family: var(--kr-body-font);
+        font-size: 18px;
+        line-height: 1.8;
+        color: #333;
+      }
+      .panel-image {
+        width: 100%;
+        height: 350px;
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+        background-color: #f9f9f9;
+        margin-bottom: 30px;
+        border-bottom: 1px solid #ddd;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="ui-layer">
+      <div class="btn-group">
+        <button class="mode-btn active" onclick="changeMode('chaos')">
+          CHAOS (유영)
+        </button>
+        <button class="mode-btn" onclick="changeMode('matrix')">
+          3D MATRIX (관계)
+        </button>
+      </div>
+
+      <div id="bottom-dock">
+        <div class="dock-row">
+          <div class="control-group">
+            <span class="control-label">PERSPECTIVE (투시 조절)</span>
+            <input
+              type="range"
+              id="fov-slider"
+              min="0"
+              max="1"
+              step="0.01"
+              value="0.5"
+              oninput="updateCameraFOV(this.value)"
+            />
+            <div class="range-labels">
+              <span>ISO (평면)</span><span>WIDE (광각)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="side-panel">
+      <div class="close-btn" onclick="closePanel()">×</div>
+      <div class="panel-header">
+        <div class="panel-title-en" id="p-eng-name">ENGLISH NAME</div>
+        <h1 class="panel-title-kr" id="p-name">사물 이름</h1>
+      </div>
+      <div class="panel-image" id="p-img"></div>
+      <div class="data-list" id="p-data-list"></div>
+      <div class="panel-insight" id="p-insight"></div>
+    </div>
+
+    <div id="container"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tween.js/18.6.4/tween.umd.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://unpkg.com/three@0.128.0/examples/js/renderers/CSS3DRenderer.js"></script>
+
+    <script>
+      const fullData = [
+        {
+          name: '모나미 153 볼펜',
+          eng: 'Monami 153 Pen',
+          edi: 8.05,
+          vdi: -63.07,
+          pdi: 30.85,
+          img: 'bol.svg',
+          rawStats: {
+            무게: '10g',
+            가격: '500원',
+            '주된 원료': 'PP/PS/철/황동',
+            크기: '14cm³',
+            사용기한: '540일',
+            분해시간: '100년',
+            실사용기간: '4년',
+          },
+          insight:
+            "펜은 비합리적 운명을 극복한 사물이지 않을까? 운명적으로는 가장 경제적인 가치(PVI 최고)를 지녔음에도, PDI를 통해 '필사적으로 버려지지 않으려는' 인간의 보존 태도가 확인된다.",
+        },
+        {
+          name: '라이터',
+          eng: 'Disposable Lighter',
+          edi: 17.06,
+          vdi: 19.98,
+          pdi: -45.67,
+          img: 'li.svg',
+          rawStats: {
+            무게: '10g',
+            가격: '500원',
+            '주된 원료': 'PP/ABS/철',
+            크기: '13cm³',
+            사용기한: '270일',
+            분해시간: '100년',
+            실사용기간: '6년',
+          },
+          insight:
+            '라이터는 우리집에서는 ’운명을 극복한 사물’이다. 낮은 죄책감과 소모 태도에도 불구하고, 장기간 방치/보존되면서 객관적 가치를 크게 뛰어넘는 실질적 존속 가치를 획득했다.',
+        },
+        {
+          name: '듀라셀 건전지',
+          eng: 'Duracell Battery',
+          edi: 7.41,
+          vdi: -1.11,
+          pdi: -14.15,
+          img: 'du.svg',
+          rawStats: {
+            무게: '25g',
+            가격: '700원',
+            '주된 원료': '강철/아연/망간',
+            크기: '7.7cm³',
+            사용기한: '365일',
+            분해시간: '100년',
+            실사용기간: '0.58년',
+          },
+          insight:
+            "듀라셀 건전지는 기능 중심 소모재이다. 사용 기한(7개월)이 유통 기한(1년)을 채우지 못하고 폐기되어 잠재적 가치를 잃지만, 교환 태도가 합리적이어서 '기능 완료=수명 종료'라는 인식이 강하다.",
+        },
+        {
+          name: '고무장갑',
+          eng: 'Rubber Gloves',
+          edi: 2.55,
+          vdi: -0.09,
+          pdi: -13.91,
+          img: 'ru.svg',
+          rawStats: {
+            무게: '80g',
+            가격: '2,500원',
+            '주된 원료': 'Nitrile/Latex',
+            크기: '300cm³',
+            사용기한: '75일',
+            분해시간: '100년',
+            실사용기간: '0.33년',
+          },
+          insight:
+            '고무장갑은 일상적 소모품이다. VDI가 낮아, 오래 쓰려고 노력하지만, 워낙 저가치라 경제적 가치 상승이 미미한 보호재이다. 또한 환경적 부담은 크지만 죄책감이 없어 무의식적으로 폐기된다.',
+        },
+        {
+          name: '마스크',
+          eng: 'Face Mask',
+          edi: 15.54,
+          vdi: -0.04,
+          pdi: 30.85,
+          img: 'ma.svg',
+          rawStats: {
+            무게: '5g',
+            가격: '100원',
+            '주된 원료': 'PP',
+            크기: '34cm³',
+            사용기한: '1095일',
+            분해시간: '450년',
+            실사용기간: '0.0011년',
+          },
+          insight:
+            '마스크는 최대 가치 미달 사물이다. VDI를 통해 가장 긴 유통 기한을 지녔지만, 가장 짧은 실 사용으로 인해 잠재적 가치를 가장 크게 상실하는 사물로 볼 수 있다.',
+        },
+        {
+          name: '포장 비닐',
+          eng: 'Plastic Wrapper',
+          edi: 98.42,
+          vdi: -0.0003,
+          pdi: -8.8,
+          img: 'po.svg',
+          rawStats: {
+            무게: '10g',
+            가격: '계산불가',
+            '주된 원료': 'LDPE/HDPE',
+            크기: '120cm³',
+            사용기한: '3일',
+            분해시간: '450년',
+            실사용기간: '0.0001년',
+          },
+          insight:
+            '포장 비닐은 버려짐의 심리적 맹점이다. 가장 짧은 순간의 편의를 제공하고 가장 큰 환경 부채를 남기지만, 죄책감은 미미하다.',
+        },
+        {
+          name: '수정테이프',
+          eng: 'Correction Tape',
+          edi: 16.89,
+          vdi: -0.01,
+          pdi: -14.15,
+          img: 'wh.svg',
+          rawStats: {
+            무게: '20g',
+            가격: '1,500원',
+            '주된 원료': 'PP/Tis₂',
+            크기: '31.5cm³',
+            사용기한: '912.5일',
+            분해시간: '100년',
+            실사용기간: '5년',
+          },
+          insight:
+            '결론적으로 수정 테이프는 기능 완수형 소모품이다. 내용물 소진 시 비로소 버려지는 합리적 소모품이기 때문이다.',
+        },
+        {
+          name: '요리용 집게',
+          eng: 'Cooking Tongs',
+          edi: 5.76,
+          vdi: 12.33,
+          pdi: 10.04,
+          img: 'ji.svg',
+          rawStats: {
+            무게: '120g',
+            가격: '5,000원',
+            '주된 원료': '스테인레스 강',
+            크기: '500cm³',
+            사용기한: '912.5일',
+            분해시간: '500년',
+            실사용기간: '16년',
+          },
+          insight:
+            '요리용 집게는 가장 모범적인 장수 사물이다. 낮은 환경 부담, 높은 실질 가치, 높은 죄책감을 가진다.',
+        },
+        {
+          name: '과일 포장재',
+          eng: 'Fruit Net Foam',
+          edi: 97.9,
+          vdi: -1e-5,
+          pdi: -45.67,
+          img: 'fr.svg',
+          rawStats: {
+            무게: '2g',
+            가격: '계산불가',
+            '주된 원료': 'PE/PP',
+            크기: '30cm³',
+            사용기한: '3일',
+            분해시간: '450년',
+            실사용기간: '0.011년',
+          },
+          insight:
+            '과일 포장재는 기능 완수형 소모품이다. 하지만 보호라는 기능이 끝나면 즉시 쓰레기가 되는 운명을 지녔다.',
+        },
+        {
+          name: '칫솔',
+          eng: 'Toothbrush',
+          edi: 12.63,
+          vdi: 0.01,
+          pdi: 30.85,
+          img: 'ch.svg',
+          rawStats: {
+            무게: '20g',
+            가격: '1,500원',
+            '주된 원료': 'PP/나일론',
+            크기: '72cm³',
+            사용기한: '105일',
+            분해시간: '450년',
+            실사용기간: '0.33년',
+          },
+          insight:
+            '칫솔은 권장 소모/비합리적 보존체이다. 위생상 버려야 함에도 불구하고 칫솔모가 벌어질 때까지 쓰는 집착을 보인다.',
+        },
+      ];
+
+      let camera, scene, renderer;
+      let controls;
+      const objects = [];
+      const targets = { chaos: [], matrix: [] };
+      const axisObjects = [];
+      const gridPlanes = [];
+
+      const baseFOV = 40;
+      const baseDistance = 3500;
+      const K = baseDistance * Math.tan((baseFOV * Math.PI) / 180 / 2);
+
+      init();
+      animate();
+
+      function init() {
+        const container = document.getElementById('container');
+
+        camera = new THREE.PerspectiveCamera(
+          baseFOV,
+          window.innerWidth / window.innerHeight,
+          1,
+          10000
+        );
+        camera.position.z = baseDistance;
+        camera.position.y = 1500;
+
+        scene = new THREE.Scene();
+
+        const totalObjects = 120;
+
+        for (let i = 0; i < totalObjects; i++) {
+          const data = fullData[i % fullData.length];
+
+          const element = document.createElement('div');
+          element.className = 'element-3d';
+
+          const visual = document.createElement('div');
+          visual.className = 'visual-box';
+          visual.style.backgroundImage = `url("${data.img}")`;
+          element.appendChild(visual);
+
+          const card = document.createElement('div');
+          card.className = 'detail-card';
+          card.innerHTML = `
+                    <div class="card-title">${data.name}</div>
+                    <div class="card-stat">EDI (환경) <b>${data.edi}</b></div>
+                    <div class="card-stat">VDI (가치) <b>${data.vdi}</b></div>
+                    <div class="card-stat">PDI (보존) <b>${data.pdi}</b></div>
+                `;
+          element.appendChild(card);
+
+          element.onclick = function (e) {
+            openPanel(data);
+          };
+
+          const object = new THREE.CSS3DObject(element);
+          object.position.x = Math.random() * 5000 - 2500;
+          object.position.y = Math.random() * 5000 - 2500;
+          object.position.z = Math.random() * 5000 - 2500;
+          scene.add(object);
+          objects.push(object);
+
+          const objectChaos = new THREE.Object3D();
+          objectChaos.position.copy(object.position);
+          targets.chaos.push(objectChaos);
+
+          const objectMatrix = new THREE.Object3D();
+          objectMatrix.position.x = data.edi * 25;
+          objectMatrix.position.y = data.vdi * 25;
+          objectMatrix.position.z = data.pdi * 25;
+          targets.matrix.push(objectMatrix);
+        }
+
+        createAxisSystem();
+        createGrids();
+
+        renderer = new THREE.CSS3DRenderer();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        container.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.minDistance = 500;
+        controls.maxDistance = 8000;
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.05;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.8;
+
+        window.addEventListener('resize', onWindowResize);
+      }
+
+      function createGrids() {
+        createGridPlane(0, 0, 0);
+        createGridPlane(90, 0, 0);
+        createGridPlane(0, 90, 0);
+      }
+
+      function createGridPlane(rx, ry, rz) {
+        const div = document.createElement('div');
+        div.className = 'grid-plane';
+        const obj = new THREE.CSS3DObject(div);
+        obj.position.set(0, 0, 0);
+        obj.rotation.set(
+          (rx * Math.PI) / 180,
+          (ry * Math.PI) / 180,
+          (rz * Math.PI) / 180
+        );
+        scene.add(obj);
+        gridPlanes.push(div);
+      }
+
+      function createAxisSystem() {
+        createLine(10000, 4, 'white', 0, 0, 0, 0, 0, 0); // X
+        createLabel('EDI (환경)', 5200, 0, 0);
+
+        createLine(4, 10000, 'white', 0, 0, 0, 0, 0, 0); // Y
+        createLabel('VDI (가치)', 0, 5200, 0);
+
+        createLine(4, 10000, 'white', 0, 0, 0, 90, 0, 0); // Z
+        createLabel('PDI (보존)', 0, 0, 5200);
+      }
+
+      function createLine(w, h, color, x, y, z, rx, ry, rz) {
+        const div = document.createElement('div');
+        div.className = 'axis-line';
+        div.style.width = w + 'px';
+        div.style.height = h + 'px';
+        const obj = new THREE.CSS3DObject(div);
+        obj.position.set(x, y, z);
+        obj.rotation.set(
+          (rx * Math.PI) / 180,
+          (ry * Math.PI) / 180,
+          (rz * Math.PI) / 180
+        );
+        scene.add(obj);
+        axisObjects.push(div);
+      }
+
+      function createLabel(text, x, y, z) {
+        const div = document.createElement('div');
+        div.className = 'axis-label';
+        div.innerText = text;
+        const obj = new THREE.CSS3DObject(div);
+        obj.position.set(x, y, z);
+        scene.add(obj);
+        axisObjects.push(div);
+      }
+
+      window.updateCameraFOV = function (val) {
+        const newFOV = 10 + val * 90;
+        const newDist = K / Math.tan((newFOV * Math.PI) / 180 / 2);
+
+        const dir = new THREE.Vector3()
+          .copy(camera.position)
+          .sub(controls.target)
+          .normalize();
+        camera.position.copy(controls.target).add(dir.multiplyScalar(newDist));
+
+        camera.fov = newFOV;
+        camera.updateProjectionMatrix();
+
+        const opacity = val < 0.3 ? 1 - val * 3.3 : 0;
+        gridPlanes.forEach((el) => (el.style.opacity = opacity));
+      };
+
+      window.changeMode = function (mode) {
+        document
+          .querySelectorAll('.mode-btn')
+          .forEach((btn) => btn.classList.remove('active'));
+        event.target.classList.add('active');
+
+        const targetPositions = targets[mode];
+        const duration = 2000;
+
+        TWEEN.removeAll();
+
+        for (let i = 0; i < objects.length; i++) {
+          const object = objects[i];
+          const target = targetPositions[i];
+
+          new TWEEN.Tween(object.position)
+            .to(
+              {
+                x: target.position.x,
+                y: target.position.y,
+                z: target.position.z,
+              },
+              Math.random() * duration + duration
+            )
+            .easing(TWEEN.Easing.Exponential.InOut)
+            .start();
+        }
+
+        if (mode === 'matrix') {
+          controls.autoRotate = false;
+          axisObjects.forEach((el) => el.classList.add('show-axis'));
+          new TWEEN.Tween(camera.position)
+            .to({ x: 2000, y: 1500, z: 3000 }, 2000)
+            .easing(TWEEN.Easing.Cubic.Out)
+            .start();
+        } else {
+          controls.autoRotate = true;
+          axisObjects.forEach((el) => el.classList.remove('show-axis'));
+        }
+      };
+
+      window.openPanel = function (data) {
+        const panel = document.getElementById('side-panel');
+
+        document.getElementById('p-eng-name').innerText = data.eng;
+        document.getElementById('p-name').innerText = data.name;
+        document.getElementById(
+          'p-img'
+        ).style.backgroundImage = `url("${data.img}")`;
+        document.getElementById('p-insight').innerText = data.insight;
+
+        const listContainer = document.getElementById('p-data-list');
+        listContainer.innerHTML = '';
+
+        const mainStats = { EDI: data.edi, VDI: data.vdi, PDI: data.pdi };
+        for (const [k, v] of Object.entries(mainStats)) {
+          listContainer.innerHTML += `
+                    <div class="data-row" style="border-bottom: 2px solid black;">
+                        <span class="data-label" style="color:var(--pink-color);">${k} INDEX</span>
+                        <span class="data-value" style="font-weight:900;">${v}</span>
+                    </div>
+                `;
+        }
+
+        if (data.rawStats) {
+          for (const [key, value] of Object.entries(data.rawStats)) {
+            listContainer.innerHTML += `
+                        <div class="data-row">
+                            <span class="data-label">${key}</span>
+                            <span class="data-value">${value}</span>
+                        </div>
+                    `;
+          }
+        }
+
+        panel.classList.add('open');
+      };
+
+      window.closePanel = function () {
+        document.getElementById('side-panel').classList.remove('open');
+      };
+
+      function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        TWEEN.update();
+        controls.update();
+        renderer.render(scene, camera);
+      }
+    </script>
+  </body>
+</html>
